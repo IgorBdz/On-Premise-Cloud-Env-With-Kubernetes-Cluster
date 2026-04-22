@@ -1,21 +1,23 @@
-# Defining local node virtual resources
+# ==========================================
+# 1. Defining VMs resources, image and config
+# ==========================================
 locals {
   nodes = {
-    "k8s-master-01" = { cpu = 2, mem = 1536, id = 101 }
-    "k8s-worker-01" = { cpu = 1, mem = 1024, id = 102 }
-    "k8s-worker-02" = { cpu = 1, mem = 1024, id = 103 }
+    "k8s-master-01" = { cpu = 2, mem = 3084, id = 101 }
+    "k8s-worker-01" = { cpu = 1, mem = 1536, id = 102 }
+    "k8s-worker-02" = { cpu = 1, mem = 1536, id = 103 }
   }
 }
 
-# Downloading debian vm image
+# Downloading debian VM image
 resource "proxmox_download_file" "debian_image" {
   content_type = "iso"
   datastore_id = "local"
   node_name    = "proxmox"
 
-  url                = "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2"
-  file_name          = "debian-12.img"
-  checksum           = "54bad2c19dca00152bcac794a01d0043f015e7e79e5bfae52ef315a8940f330f"
+  url                = "https://cloud.debian.org/images/cloud/trixie/20260413-2447/debian-13-generic-amd64-20260413-2447.qcow2"
+  file_name          = "debian-13.img"
+  checksum           = "788a0fdf19654e36209f41ac47c18e3a5dd8a3b53a8d4ed57add897f9c8eba3b"
   checksum_algorithm = "sha256"
 }
 
@@ -27,7 +29,8 @@ resource "proxmox_virtual_environment_file" "user_data_cloud_config" {
 
   source_raw {
     data      = <<EOF
-#cloud-config
+
+# cloud-config (user definition), SSH key injection
 users:
   - name: ${var.ci_user}
     groups: sudo
@@ -36,6 +39,7 @@ users:
     ssh_authorized_keys:
       - ${var.ssh_key}
 
+# Installing QEMU agent for Proxmox provisioning
 runcmd:
   - apt-get update
   - apt-get install -y qemu-guest-agent
@@ -45,7 +49,10 @@ EOF
   }
 }
 
-# Automated cluster creation
+# ==========================================
+# Creating VMs using set definitions
+# ==========================================
+
 resource "proxmox_virtual_environment_vm" "k8s_nodes" {
   for_each = local.nodes
 
@@ -95,6 +102,6 @@ resource "proxmox_virtual_environment_vm" "k8s_nodes" {
 
   agent {
     enabled = true
-    timeout = "150s"
+    timeout = "160s"
   }
 }

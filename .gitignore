@@ -6,6 +6,23 @@
 *.terraform.lock.hcl
 *.terraform.tfstate.lock.info
 
+# Ansible
+*.retry
 
-# System
+# Logs
+*.log
+*.logs
+
+# SSH keys - double safe
+id_rsa
+id_rsa.pub
+*.pem
+*.key
+
+# IDEs and system
+.vscode/
+*.swp
+*~
 .DS_Store
+
+

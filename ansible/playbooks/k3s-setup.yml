@@ -1,0 +1,46 @@
+---
+- name: Prepare nodes
+  hosts: k3s_cluster
+  become: yes
+  tasks:
+    - name: Update cache and upgrade packages
+      apt:
+        upgrade: dist
+        update_cache: yes
+
+    - name: Disable SWAP (K3s requirement)
+      shell: |
+        swapoff -a
+        sed -i '/ swap / s/^\(.*\)$/#\1/g' /etc/fstab
+
+- name: Install K3s Master
+  hosts: master
+  become: yes
+  tasks:
+    - name: Install k3s server
+      shell: >
+        curl -sfL https://get.k3s.io | sh -s - server 
+        --node-ip 10.0.0.101 
+        --node-name k8s-master-01 
+        --flannel-backend=host-gw
+
+    - name: Wait for node-token file to exist
+      wait_for:
+        path: /var/lib/rancher/k3s/server/node-token
+
+    - name: Get Node Token
+      slurp:
+        src: /var/lib/rancher/k3s/server/node-token
+      register: node_token
+
+- name: Install K3s Workers
+  hosts: node
+  become: yes
+  tasks:
+    - name: Join Workers to Cluster
+      shell: >
+        curl -sfL https://get.k3s.io | 
+        K3S_URL=https://10.0.0.101:6443 
+        K3S_TOKEN={{ hostvars['k8s-master-01']['node_token']['content'] | b64decode | trim }} 
+        sh -s - agent 
+        --node-name {{ inventory_hostname }}
